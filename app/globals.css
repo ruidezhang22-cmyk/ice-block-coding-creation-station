@@ -195,6 +195,8 @@ body {
 @media (max-width:700px){.map-canvas{width:1536px;height:1024px;margin-left:-200px}.map-canvas .region-label{transform:scale(.84)}.mission-node{width:116px}.node-shape{width:70px;height:70px}.node-core{width:57px;height:57px}.node-core i{font-size:27px}}
 
 /* Responsive map camera */
+/* Camera geometry and scroll offsets must change in the same frame. */
+.map-viewport :is(.map-stage, .map-canvas) { transition-property:none!important; }
 .map-viewport { overscroll-behavior:none;background:
   radial-gradient(ellipse at 50% 45%,#20a8dc 0%,#087ebc 55%,#0568a8 100%); }
 .map-stage { position:relative;min-width:100%;min-height:100%;overflow:hidden;background:

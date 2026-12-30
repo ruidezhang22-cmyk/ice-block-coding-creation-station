@@ -1,5 +1,5 @@
 # 第十至十三阶段交接
-基于本地 286a1ca 及前九阶段、模拟器与地图全部未提交成果。计划见 docs/exec-plans/active/teaching-release.md。保留 5197 本机服务，隔离测试端口。实施 A、B 并行，任务前缀 node:delegated-task:command%3Amcp%3Aaf13e9bb-6c31-401c-a2c2-16b258005a6f%3Adelegate-task%3A，后缀 937f185d-a584-4742-b41b-601600fb111c 与 eb5e46bd-e829-4ba7-83e1-05376d0fa74b。现有 Sites 第 10 版首页、工坊、设置返回 200。当前可编辑列表无该项目，写权限及域名管理返回 Sites project not found。
+基于本地 286a1ca 及前九阶段、模拟器与地图全部未提交成果。计划见 docs/exec-plans/completed/teaching-release.md。保留 5197 本机服务，隔离测试端口。实施 A、B 并行，任务前缀 node:delegated-task:command%3Amcp%3Aaf13e9bb-6c31-401c-a2c2-16b258005a6f%3Adelegate-task%3A，后缀 937f185d-a584-4742-b41b-601600fb111c 与 eb5e46bd-e829-4ba7-83e1-05376d0fa74b。现有 Sites 第 10 版首页、工坊、设置返回 200。当前可编辑列表无该项目，写权限及域名管理返回 Sites project not found。
 
 A、B 均已交付。主模型集成后 pnpm verify 通过，含 141 项测试和 Chromium。独立审查同任务前缀，后缀 f643f963-2e5f-4977-9864-8f9986775201。三引擎与发布基线验收中。
 
@@ -16,3 +16,11 @@ A、B 均已交付。主模型集成后 pnpm verify 通过，含 141 项测试�
 本机 pnpm verify、Firefox 与 WebKit 生产回归均通过。候选源码经独立索引生成归档，临时目录按冻结锁文件离线安装并重新构建，143 项测试通过。5197 本机版本 e5502ef5-8835-411f-83e2-d6b09a8d1072 的版本探针、七页面及三图片通过。浏览器快速切页时 vinext 偶发已关闭流日志，浏览器监测未发现脚本或图片 HTTP 失败。发布分支计划为 release/teaching-13，以 git rev-parse release/teaching-13 为准。
 
 剩余外部验收需要站点所有者授权、域名和托管平台控制权、告警接收人及真机和实体设备。保留原站点绑定。公开地址当前为托管平台第 10 版，版本序号与开发阶段分别记录。
+
+本地候选分支 release/teaching-13 已建，初始提交 dbc382c。使用隔离索引生成，main 仍在 286a1ca，默认暂存区为空。对该提交执行 git archive，独立空目录安装 499 个依赖、构建与 143 项测试通过。5197 已切换新产物。独立复核已回传，以下为核实结果。
+
+## 独立复核收尾
+1. 复现 Chromium 被动滚轮警告和锚点漂移。app/page.tsx 改为仅在地图容器监听非被动 wheel，布局提交后应用锚点。app/globals.css 排除减少动态效果下的几何过渡。1360 × 860 实测单次滚轮缩放误差低于 1 像素。
+2. 初始候选版 JourneyProvider 已处理 key 为 null 的清空事件。独立访客页面清空存储后，另一访客页的收藏状态和课程推荐同步复位。
+3. tests/browser.mjs 增加真实滚轮锚点和跨页清空用例。新版 5197 构建标识 f3078d72-481d-45af-994a-0f029fce020e。候选分支以最新提交为准，主分支和默认暂存区保留原状态。
+4. 最终复测已完成。Chromium、Firefox、WebKit 全流程回归和十组地图视口命中检查通过。独立目录安装、构建与 143 项测试通过，lint、类型、依赖审计、健康探针与旧版回退复验通过。实施与审查均已结束。

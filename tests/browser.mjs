@@ -70,6 +70,23 @@ try {
   await visit(page, "/login");
   await enter(page, "同学甲");
   await visit(page, "/");
+  const map = page.locator(".map-canvas");
+  await page.getByRole("button", { name: "收藏任务", exact: true }).waitFor();
+  await page.waitForFunction(() => {
+    const viewport = document.querySelector(".map-viewport");
+    return viewport.scrollTop > 0;
+  });
+  const anchor = { x: 630, y: 400 };
+  const before = await map.boundingBox();
+  await page.mouse.move(anchor.x, anchor.y);
+  await page.mouse.wheel(0, -120);
+  await page.waitForFunction(width => document.querySelector(".map-canvas").getBoundingClientRect().width > width + 10, before.width);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const after = await map.boundingBox();
+  for (const axis of ["x", "y"]) {
+    const expected = after[axis] + (anchor[axis] - before[axis]) * after.width / before.width;
+    assert.ok(Math.abs(expected - anchor[axis]) < 2, "滚轮缩放保持鼠标锚点 " + axis);
+  }
   const backpack = await context.newPage();
   await visit(backpack, "/backpack");
   await backpack.getByText("六维成长档案").waitFor();
@@ -485,7 +502,8 @@ try {
   await legacy.getByText(/未能完成删除/).waitFor();
   assert.deepEqual(await legacy.evaluate(() => ({ ...localStorage })), beforeDelete);
 
-  const recovery = await browser.newPage({ viewport: { width: 1280, height: 600 } });
+  const recoveryContext = await browser.newContext({ viewport: { width: 1280, height: 600 } });
+  const recovery = await recoveryContext.newPage();
   monitor(recovery);
   recovery.setDefaultTimeout(6500);
   await visit(recovery, "/");
@@ -501,12 +519,18 @@ try {
   await recovery.keyboard.press("Enter");
   await recovery.getByText("返回推荐", { exact: true }).click();
   await recovery.locator('.mission-card a[href="/workshop?course=fan"]').waitFor();
+  const guestMap = await recoveryContext.newPage();
+  monitor(guestMap);
+  await visit(guestMap, "/");
+  await guestMap.locator('.mission-card a[href="/workshop?course=fan"]').waitFor();
   await visit(recovery, "/settings");
   await recovery.getByText(/发现 2 项异常数据/).waitFor();
   const healthyDownload = recovery.waitForEvent("download");
   await recovery.getByText("下载档案备份", { exact: true }).click();
   assert.match((await healthyDownload).suggestedFilename(), /学习档案/);
-  await recovery.close();
+  await recovery.evaluate(() => localStorage.clear());
+  await guestMap.locator(".mission-card h2").filter({ hasText: "自动小夜灯" }).waitFor({ timeout: 6500 });
+  await recoveryContext.close();
 
   const mobile = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: engine !== "firefox", hasTouch: true });
   monitor(mobile);

@@ -3,7 +3,7 @@
 
 import { coursePath } from "./data/courses";
 import { avatars, completedCourses, playerTitle } from "./features/journey/journey-state";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import MapIcon from "./components/MapIcon";
 import PortalNav from "./components/PortalNav";
 import { Mission, missions, nodePositions } from "./data/missions";
@@ -38,6 +38,7 @@ export default function Home() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({ active: false, x: 0, y: 0, left: 0, top: 0 });
   const zoomRef = useRef(zoom);
+  const pendingScroll = useRef<{ left: number; top: number } | null>(null);
   const boundsRef = useRef(zoomBounds);
   const cameraLayout = useRef<string | null>(null);
   const touchPointsRef = useRef(new Map<number, { x: number; y: number }>());
@@ -81,7 +82,17 @@ export default function Home() {
     window.setTimeout(() => setToast(""), 1800);
   }
 
-  useEffect(() => { zoomRef.current = zoom; }, [zoom]);
+  // Apply the anchor only after the new stage size has committed.
+  useLayoutEffect(() => {
+    zoomRef.current = zoom;
+    const el = viewportRef.current;
+    const position = pendingScroll.current;
+    if (el && position) {
+      el.scrollLeft = position.left;
+      el.scrollTop = position.top;
+      pendingScroll.current = null;
+    }
+  }, [zoom]);
   useEffect(() => { boundsRef.current = zoomBounds; }, [zoomBounds]);
 
   const stageMetrics = useCallback((nextZoom: number) => {
@@ -130,16 +141,16 @@ export default function Home() {
     const pointX = anchorX ?? el.clientWidth / 2;
     const pointY = anchorY ?? el.clientHeight / 2;
     const before = stageMetrics(currentZoom);
-    const worldX = (el.scrollLeft + pointX - before.mapLeft) / currentZoom;
-    const worldY = (el.scrollTop + pointY - before.mapTop) / currentZoom;
+    const worldX = ((pendingScroll.current?.left ?? el.scrollLeft) + pointX - before.mapLeft) / currentZoom;
+    const worldY = ((pendingScroll.current?.top ?? el.scrollTop) + pointY - before.mapTop) / currentZoom;
     const after = stageMetrics(nextZoom);
 
+    pendingScroll.current = {
+      left: after.mapLeft + worldX * nextZoom - pointX,
+      top: after.mapTop + worldY * nextZoom - pointY,
+    };
     zoomRef.current = nextZoom;
     setZoom(nextZoom);
-    requestAnimationFrame(() => {
-      el.scrollLeft = after.mapLeft + worldX * nextZoom - pointX;
-      el.scrollTop = after.mapTop + worldY * nextZoom - pointY;
-    });
   }, [stageMetrics]);
 
   useEffect(() => {
@@ -196,13 +207,19 @@ export default function Home() {
     setToast("");
   }
 
-  function onWheel(event: React.WheelEvent) {
-    event.preventDefault();
-    const rect = viewportRef.current?.getBoundingClientRect();
-    const anchorX = rect ? event.clientX - rect.left : undefined;
-    const anchorY = rect ? event.clientY - rect.top : undefined;
-    applyZoom(zoomRef.current * Math.exp(-event.deltaY * 0.0011), anchorX, anchorY);
-  }
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
+      const factor = Math.exp(-event.deltaY * unit * 0.0011);
+      applyZoom(zoomRef.current * factor, event.clientX - rect.left, event.clientY - rect.top);
+    };
+    viewport.addEventListener("wheel", onWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", onWheel);
+  }, [applyZoom]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     const el = viewportRef.current;
@@ -274,7 +291,6 @@ export default function Home() {
       <section
         className="map-viewport"
         ref={viewportRef}
-        onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
