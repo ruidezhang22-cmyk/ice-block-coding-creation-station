@@ -1,0 +1,82 @@
+/* Shared reading scale for the student pages and the local profile picker. */
+body :is(.portal-shell, .welcome-station, .workshop-shell, .creative-studio) {
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+body :is(.portal-shell, .welcome-station, .workshop-shell) :is(button, a, input, textarea, select):focus-visible {
+  outline: 3px solid #124f85;
+  outline-offset: 3px;
+}
+body :is(.portal-shell, .welcome-station) :is(a, button):disabled {
+  cursor: default;
+}
+body .portal-shell :is(.portal-heading, .continue-copy, .daily-card, .scene-clue-panel, .work-copy, .settings-card, .story-card, .real-world-card) p {
+  font-size: 15px;
+  line-height: 1.65;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+body .portal-shell :is(.card-kicker, .card-head small, .portal-player small, .task-meta b, .work-copy small, .settings-card small, .scene-clue-list small, .step-list small, .quick-grid small, .progress-copy, .portal-assistant-tip) {
+  font-size: 12px;
+  line-height: 1.45;
+}
+body .portal-shell :is(.chunky-button, .problem-picker button, .assistant-questions button, .profile-settings a, .gallery-toolbar button, .project-grid button) {
+  font-size: 14px;
+  min-height: 44px;
+  line-height: 1.4;
+}
+body .portal-shell .portal-nav { justify-content: space-evenly; }
+body .portal-shell .portal-nav b { font-size: 13px; line-height: 1.35; }
+body .portal-shell .portal-nav a { color: #425f79; gap: 4px; }
+body .portal-shell .portal-nav a.active { color: #05698b; }
+body .portal-shell .portal-actions a { font-size: 23px; }
+body .portal-shell .quick-grid a > span { display: grid; place-items: center; font-size: 26px; }
+body .portal-shell .portal-assistant-panel { max-width: calc(100vw - 30px); max-height: calc(100svh - 210px); overflow: auto; }
+body .portal-shell .portal-assistant-panel > p { font-size: 14px; line-height: 1.6; }
+body .portal-shell .portal-content { padding-bottom: 155px; }
+body .portal-shell .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body .settings-grid > *, body .settings-card > * { min-width: 0; overflow-wrap: anywhere; }
+body .settings-grid .backup-panel input { width: 100%; }
+body .settings-grid .settings-card p { color: #405c77; }
+body .settings-grid .profile-settings > a { display: grid; place-items: center; }
+body .portal-shell .gallery-group > h2 { font-size: 22px; font-weight: 850; margin: 22px 0 12px; }
+body .portal-shell .gallery-toolbar { flex-wrap: wrap; gap: 10px; }
+body .portal-shell .gallery-toolbar > div { flex-wrap: wrap; }
+body .portal-shell .gallery-toolbar button { padding-inline: 12px; }
+body .welcome-station :is(.avatar-picker small, .nickname-field > small, .form-message, .station-links) { font-size: 13px; line-height: 1.5; }
+body .welcome-station .form-message { min-height: 2em; }
+body .welcome-station .adventure-pass { padding-bottom: 28px; }
+.activity-week { margin: 16px 0 24px; padding: 16px; background: #edf8fb; border-radius: 18px; }
+.activity-week figcaption { font-size: 14px; font-weight: 750; }
+.activity-week ol { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); padding: 0; margin: 14px 0 0; }
+.activity-week li { display: flex; flex-direction: column; justify-content: end; align-items: center; gap: 4px; font-size: 12px; }
+.activity-week li i { background: #159aba; border-radius: 6px 6px 0 0; width: min(60%, 36px); min-height: 2px; }
+@media (max-width: 1000px) {
+  body .portal-shell .settings-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  body .portal-shell .settings-card { padding: 16px; }
+  body .portal-shell .profile-settings { grid-template-columns: auto minmax(0, 1fr); }
+  body .portal-shell .profile-settings a { grid-column: 1 / -1; }
+  body .portal-shell .portal-nav b { font-size: 12px; }
+  body .portal-shell .gallery-toolbar button { font-size: 13px; padding-inline: 8px; }
+  body .portal-shell .portal-assistant-tip { display: none; }
+  body .portal-shell .portal-content { padding-bottom: 200px; }
+  body .portal-shell .portal-heading h1 { font-size: 27px; overflow-wrap: anywhere; }
+  body .portal-shell .portal-heading p { font-size: 14px; }
+  body .portal-shell .activity-week { padding: 10px 4px; }
+  body .portal-shell .activity-week li { font-size: 11px; }
+}
+
+.backup-panel li {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  margin-block: 10px;
+  border-radius: 12px;
+  background: #fff1d4;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.backup-panel ul { padding: 0; }
+.backup-panel li button { justify-self: start; }

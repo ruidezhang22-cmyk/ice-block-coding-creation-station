@@ -1,8 +1,11 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
+import { avatars, playerTitle } from "../features/journey/journey-state";
 import { ReactNode, useState } from "react";
 import PortalNav, { PortalNavKey } from "./PortalNav";
+import { completedCourses } from "../features/journey/journey-state";
+import MapIcon from "./MapIcon";
 import { useJourney } from "../features/journey/useJourney";
 
 export default function PortalShell({
@@ -31,14 +34,14 @@ export default function PortalShell({
       <div className="portal-clouds" aria-hidden="true"><i /><i /><i /></div>
       <header className="portal-topbar">
         <a className="portal-brand" href="/camp" aria-label="返回学生首页"><span className="ice-cube-mark" aria-hidden="true"><i /></span><div><b>冰块编程</b><small>创 想 站</small></div></a>
-        <div className="portal-player"><span>🦊</span><div><b>{state.profile?.nickname ?? "星光小创客"}</b><small>探险家 Lv.4</small></div><em>{state.xp}%</em></div>
-        <div className="portal-actions"><span className="star-balance">✦ <b>{state.stars}</b></span><a href="/settings" aria-label="设置">⚙</a></div>
+        <div className="portal-player"><span>{avatars[state.profile?.avatar ?? 0]?.icon ?? "🦊"}</span><div><b>{state.profile?.nickname ?? "星光小创客"}</b><small>{playerTitle(state)}</small></div><em>{completedCourses(state).length} 门通关</em></div>
+        <div className="portal-actions"><span className="star-balance">✦ <b>{state.stars}</b></span><a href="/settings" aria-label="设置"><MapIcon name="settings" /></a></div>
       </header>
 
       <section className="portal-content">
         <div className="portal-heading">
           <div><small>{eyebrow}</small><h1>{title}</h1><p>{subtitle}</p></div>
-          <div className="portal-level"><span>本周成长</span><b>3</b><small>颗新星</small></div>
+          <div className="portal-level"><span>课程进度</span><b>{completedCourses(state).length}</b><small>门已完成</small></div>
         </div>
         {children}
       </section>
@@ -48,8 +51,8 @@ export default function PortalShell({
       <div className={`portal-assistant ${assistantOpen ? "open" : ""}`}>
         {assistantOpen && (
           <section className="portal-assistant-panel" aria-label="小冰助手">
-            <button className="assistant-close" type="button" onClick={() => setAssistantOpen(false)}>×</button>
-            <div className="assistant-title"><img src="/xiaobing-thinking.png" alt="小冰正在思考" /><div><small>小冰助手</small><b>我来陪你想办法</b></div></div>
+            <button aria-label="关闭小冰助手" className="assistant-close" type="button" onClick={() => setAssistantOpen(false)}>×</button>
+            <div className="assistant-title"><img src="/xiaobing-thinking.webp" alt="小冰正在思考" /><div><small>小冰助手</small><b>我来陪你想办法</b></div></div>
             <p>{assistantText}</p>
             <div className="assistant-questions">
               <button type="button" onClick={() => ask("先看看当前卡片上最亮的按钮，它就是你现在最适合做的下一步。")}>我下一步做什么？</button>
@@ -59,7 +62,7 @@ export default function PortalShell({
           </section>
         )}
         {!assistantOpen && <span className="portal-assistant-tip">需要帮助吗？</span>}
-        <button className="portal-bot" type="button" onClick={() => setAssistantOpen(!assistantOpen)} aria-label="打开小冰助手"><img src={assistantOpen ? "/xiaobing-thinking.png" : "/xiaobing-welcome.jpg"} alt="" /></button>
+        <button className="portal-bot" type="button" onClick={() => setAssistantOpen(!assistantOpen)} aria-expanded={assistantOpen} aria-label={assistantOpen ? "收起小冰助手" : "打开小冰助手"}><img src={assistantOpen ? "/xiaobing-thinking.webp" : "/xiaobing-welcome.jpg"} alt="" /></button>
       </div>
     </main>
   );

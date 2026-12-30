@@ -1,5 +1,5 @@
 export const taskCatalog = {
-  nightlight: { title: "自动小夜灯", cardImage: "/task-nightlight-v1.jpg", imageAlt: "自动小夜灯任务插画", assetStatus: "existing", sceneImage: "/task-nightlight-scene-v1.png" },
+  nightlight: { title: "自动小夜灯", cardImage: "/task-nightlight-v1.jpg", imageAlt: "自动小夜灯任务插画", assetStatus: "existing", sceneImage: "/task-nightlight-scene-v1.webp" },
   trafficLight: { title: "智能红绿灯", cardImage: "/task-traffic-light-v1.jpg", imageAlt: "智能红绿灯任务插画", assetStatus: "existing" },
   windmill: { title: "会转动的风车", cardImage: "/task-windmill-v1.jpg", imageAlt: "会转动的风车任务插画", assetStatus: "existing" },
   candyCalculator: { title: "糖果店计算器", cardImage: "/task-candy-calculator-v1.webp", imageAlt: "糖果店计算器任务插画", assetStatus: "new" },

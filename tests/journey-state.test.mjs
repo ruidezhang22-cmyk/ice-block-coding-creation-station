@@ -18,11 +18,11 @@ test("completion grants reward and work exactly once", () => {
   const tested = recordNightlightTest(recordNightlightTest(createDefaultJourneyState(), "near"), "far");
   const completed = completeNightlightJourney(tested, "用距离判断灯光", "2026-08-09T00:00:00.000Z");
   const completedAgain = completeNightlightJourney(completed, "再次回看", "2026-08-10T00:00:00.000Z");
-  assert.equal(completed.stars, 129);
-  assert.equal(completed.xp, 80);
+  assert.equal(completed.stars, 3);
+  assert.equal(completed.xp, 12);
   assert.deepEqual(completed.badges, ["智慧生活徽章"]);
   assert.equal(completed.works.length, 1);
-  assert.equal(completedAgain.stars, 129);
+  assert.equal(completedAgain.stars, 3);
   assert.equal(completedAgain.works.length, 1);
 });
 
@@ -31,7 +31,7 @@ test("completion cannot grant rewards before both scenarios pass", () => {
   const unchanged = completeNightlightJourney(incomplete, "还没有测完");
   assert.equal(unchanged.nightlight.stage, "building");
   assert.equal(unchanged.nightlight.rewardClaimed, false);
-  assert.equal(unchanged.stars, 126);
+  assert.equal(unchanged.stars, 0);
   assert.equal(unchanged.works.length, 0);
 });
 
@@ -76,7 +76,7 @@ test("skipping hardware keeps the online work and reward complete", () => {
   const skipped = updateHardwareGuide(completed, "skipped", 2);
   assert.equal(skipped.nightlight.stage, "completed");
   assert.equal(skipped.nightlight.hardwareGuideStatus, "skipped");
-  assert.equal(skipped.stars, 129);
+  assert.equal(skipped.stars, 3);
   assert.equal(skipped.works.length, 1);
 });
 

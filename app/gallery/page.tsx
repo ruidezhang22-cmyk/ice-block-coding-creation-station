@@ -1,9 +1,16 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
+import { coursePath } from "../data/courses";
 import { useMemo, useState } from "react";
+import { Modal } from "../components/Modal";
 import PortalShell from "../components/PortalShell";
 import { TaskId, taskFor } from "../data/task-catalog";
+import { createProject, projectError } from "../features/creative/projects";
+import { scopedKey } from "../features/journey/scope";
+import { workspaceKey, completedCourses, type CourseSnapshot, type CourseId } from "../features/journey/journey-state";
+import { ProjectShelf } from "../features/creative/ProjectShelf";
+import { useProjects } from "../features/creative/useProjects";
 import { useJourney } from "../features/journey/useJourney";
 
 const baseWorks = [
@@ -16,22 +23,105 @@ const baseWorks = [
 
 export default function GalleryPage() {
   const { state } = useJourney();
+  const { projects, refresh } = useProjects();
   const [filter, setFilter] = useState("全部");
   const [opened, setOpened] = useState<TaskId | null>(null);
-  const [scope, setScope] = useState("仅自己");
-  const [sharePreview, setSharePreview] = useState(false);
-  const completed = state.nightlight.stage === "completed";
-  const works = useMemo(() => completed ? [
-    { taskId: "nightlight" as const, type: "网页作品", skill: "条件 · 传感器", story: state.nightlight.reflection ?? "有人走近时，它会温柔地亮起来。", date: "刚刚完成" },
-    ...baseWorks,
-  ] : baseWorks, [completed, state.nightlight.reflection]);
+  const works = useMemo(() => {
+    const earned = completedCourses(state).map(course => ({
+      courseId: course.id, taskId: course.asset, type: "网页作品", skill: course.skill,
+      story: state[course.id].reflection ?? course.goal, date: "已完成",
+      href: coursePath("lesson", course.id),
+    }));
+    return [...earned, ...baseWorks.filter(item => !earned.some(work => work.taskId === item.taskId))];
+  }, [state]);
   const visible = useMemo(() => filter === "全部" ? works : works.filter((work) => work.type === filter), [filter, works]);
   const activeWork = opened === null ? null : works.find((work) => work.taskId === opened) ?? null;
   return (
-    <PortalShell eyebrow="创作成果" title="我的作品展" subtitle="每一件作品，都记录着一个从好奇到实现的故事。">
-      <div className="gallery-toolbar"><div>{["全部", "网页作品", "实体作品"].map(item => <button type="button" className={filter === item ? "active" : ""} key={item} onClick={() => setFilter(item)}>{item}</button>)}</div><span>共 {visible.length} 件作品</span></div>
-      <section className="works-grid">{visible.map((work) => { const asset = taskFor(work.taskId); return <button type="button" className="work-card" key={work.taskId} onClick={() => { setOpened(work.taskId); setScope("仅自己"); setSharePreview(false); }}><div className="work-preview has-task-art"><img src={asset.cardImage} alt={asset.imageAlt} loading="lazy" /></div><div className="work-copy"><small>{work.type} · {work.date}</small><h2>{asset.title}</h2><p>{work.story}</p><div><span>#{work.skill.split(" · ")[0]}</span><span>#{work.skill.split(" · ")[1]}</span><em>仅自己</em></div></div></button>; })}</section>
-      {activeWork && (() => { const asset = taskFor(activeWork.taskId); return <div className="work-drawer-backdrop"><aside className="work-drawer"><button className="drawer-close" type="button" onClick={() => setOpened(null)}>×</button><div className="drawer-preview has-task-art"><img src={asset.cardImage} alt={asset.imageAlt} /></div><small>{activeWork.type} · {activeWork.date}</small><h2>{asset.title}</h2><p>“{activeWork.story}”</p><div className="drawer-skills"><span>#{activeWork.skill.split(" · ")[0]}</span><span>#{activeWork.skill.split(" · ")[1]}</span></div><label>谁可以看到？<div className="scope-switch">{["仅自己", "家庭分享"].map(item => <button type="button" key={item} className={scope === item ? "active" : ""} onClick={() => { setScope(item); setSharePreview(false); }}>{item}</button>)}</div></label>{scope === "家庭分享" && <div className={`privacy-note ${sharePreview ? "share-ready" : ""}`}>{sharePreview ? "✓ 已生成家庭分享演示状态；没有创建公网链接，也没有上传儿童数据。" : "需要监护人确认。比赛 Demo 只展示状态，不会上传作品或生成公网链接。"}</div>}{scope === "家庭分享" && !sharePreview && <button className="family-preview-button" type="button" onClick={() => setSharePreview(true)}>监护人确认 · 预览分享状态</button>}{activeWork.taskId === "nightlight" ? <a className="chunky-button wide" href="/lesson">再次打开作品 <b>➜</b></a> : <button className="chunky-button wide" type="button" disabled>Demo 暂未开放</button>}</aside></div>; })()}
+    <PortalShell active="workshop" eyebrow="创作成果" title="我的作品展" subtitle="每一件作品，都记录着一个从好奇到实现的故事。">
+      <ProjectShelf projects={projects} refresh={refresh} />
+      <div className="gallery-toolbar"><div>{["全部", "网页作品", "实体作品"].map(item => <button type="button" className={filter === item ? "active" : ""} key={item} onClick={() => setFilter(item)}>{item}</button>)}</div><span>课程作品 {visible.filter(work => "href" in work).length} 件</span></div>
+      {["我的课程作品", "灵感示例"].map((heading, index) => {
+        const group = visible.filter(work => ("href" in work) === (index === 0));
+        if (!group.length) return null;
+        return (
+          <section className="gallery-group" key={heading} aria-label={heading}>
+            <h2>{heading}</h2>
+            <div className="works-grid">
+              {group.map(work => {
+                const asset = taskFor(work.taskId);
+                return (
+                  <button type="button" className="work-card" key={work.taskId} onClick={() => setOpened(work.taskId)}>
+                    <div className="work-preview has-task-art">
+                      <img src={asset.cardImage} alt={asset.imageAlt} loading="lazy" />
+                    </div>
+                    <div className="work-copy">
+                      <small>{work.type} · {work.date}</small>
+                      <h2>{asset.title}</h2>
+                      <p>{work.story}</p>
+                      <div>{work.skill.split(" · ").map(skill => <span key={skill}>#{skill}</span>)}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+      {activeWork && <Modal label={taskFor(activeWork.taskId).title} close={() => setOpened(null)}>
+        <article className="gallery-detail">
+          <button aria-label="关闭作品" className="drawer-close" type="button" onClick={() => setOpened(null)}>×</button>
+          <img src={taskFor(activeWork.taskId).cardImage} alt={taskFor(activeWork.taskId).imageAlt} />
+          <small>{"href" in activeWork ? "本机作品" : "创意示例"} · {activeWork.type}</small>
+          <h2>{taskFor(activeWork.taskId).title}</h2>
+          <p>“{activeWork.story}”</p>
+          {"courseId" in activeWork && state[activeWork.courseId].snapshot &&
+            <SnapshotActions id={activeWork.courseId} title={taskFor(activeWork.taskId).title}
+              snapshot={state[activeWork.courseId].snapshot!} />}
+          {"href" in activeWork && <a className="chunky-button wide" href={activeWork.href}>再次打开作品 <b>➜</b></a>}
+        </article>
+      </Modal>}
     </PortalShell>
   );
+}
+
+function SnapshotActions({ id, title, snapshot }: { id: CourseId; title: string; snapshot: CourseSnapshot }) {
+  const [error, setError] = useState("");
+  const [original] = useState(() => {
+    try {
+      return localStorage.getItem(scopedKey(workspaceKey(id)));
+    } catch {
+      return undefined;
+    }
+  });
+
+  function copy() {
+    try {
+      const project = createProject(id, title.slice(0, 26) + " · 通关副本", snapshot.workspace);
+      window.location.assign("/workshop?project=" + project.id);
+    } catch (cause) {
+      setError(projectError(cause));
+    }
+  }
+
+  function restore() {
+    if (!window.confirm("恢复通关原版会替换当前课程草稿。确定继续吗？")) return;
+    try {
+      const key = scopedKey(workspaceKey(id));
+      if (original === undefined || localStorage.getItem(key) !== original) {
+        setError("草稿已变化或无法读取，请重新打开作品后再试。");
+        return;
+      }
+      localStorage.setItem(key, JSON.stringify(snapshot));
+      window.location.assign(coursePath("workshop", id));
+    } catch {
+      setError("恢复失败，请检查浏览器存储权限与空间。");
+    }
+  }
+
+  return <div className="archive-actions">
+    <a href={`/workshop?course=${id}&snapshot=1`}>运行通关原版</a>
+    <button type="button" onClick={copy}>复制为自由作品</button>
+    <button type="button" onClick={restore}>恢复通关原版</button>
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }

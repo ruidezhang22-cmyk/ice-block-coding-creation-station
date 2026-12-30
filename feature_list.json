@@ -1,0 +1,23 @@
+[
+  {"category":"执行","description":"按连接运行小夜灯","steps":["互换开关分支并观察输出","验证等待时间与错误连接"],"passes":true},
+  {"category":"通关与保存","description":"按当前程序验收并保留草稿","steps":["验证29和30厘米","改动后立即离开再返回","完成双场景与课程总结"],"passes":true},
+  {"category":"助教","description":"预测和五级提示","steps":["预测后对照结果","逐级查看提示和高亮"],"passes":true},
+  {"category":"调试","description":"独立找 Bug 挑战","steps":["复现异常、修复并通过双场景","返回原作品核对进度"],"passes":true},
+  {"category":"课程配置","description":"三课共用流程并隔离进度","steps":["核对默认小夜灯和旧存档","切课刷新验证草稿、挑战与奖励隔离"],"passes":true},
+  {"category":"阳光闹钟","description":"按清晨计时响铃","steps":["地图进入、观察、选择问题、进入工坊","预测、修复、29和30分钟双测、总结并查看作品"],"passes":true},
+  {"category":"会转动的风车","description":"根据温度调速","steps":["地图进入、观察、选择问题、进入工坊","预测、修复、25和26度双测、总结并查看作品"],"passes":true},
+  {"category":"自由创作","description":"独立积木创作与模拟","steps":["从空白和设备模板创建","从课程改编并修改运行，验证课程进度隔离"],"passes":true},
+  {"category":"作品管理","description":"管理本地自由作品","steps":["命名、说明、保存、重开和复制","导出 JSON、取消删除和确认删除，核对数量"],"passes":true},
+  {"category":"成长档案","description":"用真实行为展示成长","steps":["核对空档案、提示、预测与创作记录","复查通关反思、调试和重置"],"passes":true},
+  {"category":"档案和可靠性","description":"独立本机档案和课程冲突保护","steps":["旧档案合并、切换、新建、删除回滚、损坏主记录和残留作品隔离、空草稿保护","旧标签页、存储失败、错误程序计分","暂停和互补条件"],"passes":true},
+  {"category":"界面与移动端","description":"适配手机与真实状态","steps":["地图收藏和资源预算","中文输入、全屏、新手引导、键盘弹窗"],"passes":true},
+  {"category":"教学与作品","description":"九个练习与作品恢复","steps":["三课双测、分龄引导、家庭报告","版本历史、导出导入、互动展示、实体自检"],"passes":true},
+  {"category":"本地发布验收","description":"构建与本地回退","steps":["锁文件安装、类型、lint、测试和审计","三浏览器引擎、离线提示、Worker 响应头、独立进程回退"],"passes":true},
+  {"category":"第九阶段","description":"程序与学习记录可靠性","steps":["禁用积木执行、作品往返和历史写入失败","访客迁移、收藏反馈、练习续关、通关快照","整档导入导出、异常回滚和独立复核"],"passes":true},
+  {"category":"模拟器运行专项","description":"实时采样、循环与输出一致性","steps":["运行中变更输入并核对设备和双测","暂停、单步、后退、复位、再次运行和展示","独立复核与浏览器回归"],"passes":true},
+  {"category":"第十阶段","description":"异常档案恢复和同档同步","steps":["损坏字段、作品、历史、通关快照及健康备份自检","手机设置页内部宽度、跨页收藏、锁定节点返回推荐"],"passes":true},
+  {"category":"第十一阶段","description":"学习界面与地图适配","steps":["三引擎十组视口检查三课图标和文字","作品分组、真实七天操作统计、统一字号与焦点"],"passes":true},
+  {"category":"第十二阶段","description":"三课执行观察与边界调试","steps":["锁定采样、条件分支、计时、变速与暂停","三课边界推演、载入免计分与真实动作验收"],"passes":true},
+  {"category":"第十三阶段本地","description":"可复现发布候选","steps":["冻结锁文件安装、独立构建和三浏览器回归","健康探针、静态资源与独立进程回退"],"passes":true},
+  {"category":"第十三阶段外部","description":"目标环境发布验收","steps":["站点编辑授权、域名证书与候选版本核验","告警送达、真机和实体套件、托管回退"],"passes":false}
+]

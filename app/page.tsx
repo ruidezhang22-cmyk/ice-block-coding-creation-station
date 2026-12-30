@@ -1,41 +1,85 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
+import { coursePath } from "./data/courses";
+import { avatars, completedCourses, playerTitle } from "./features/journey/journey-state";
 import { useCallback, useEffect, useRef, useState } from "react";
+import MapIcon from "./components/MapIcon";
 import PortalNav from "./components/PortalNav";
-import { Mission, missions, nodePositions, trails } from "./data/missions";
+import { Mission, missions, nodePositions } from "./data/missions";
 import { useJourney } from "./features/journey/useJourney";
+
+function TaskIcon({ mission }: { mission: Mission }) {
+  if (!mission.course) return <MapIcon name="lock" />;
+  return <MapIcon name={mission.course === "nightlight" ? "night" : mission.course} />;
+}
 
 const MAP_WIDTH = 1536;
 const MAP_HEIGHT = 1024;
-const MAP_EDGE = 46;
+const MAP_EDGE = 16;
+
+const trails = nodePositions.slice(1).map(([, x, y], index) => {
+  const [id, startX, startY] = nodePositions[index];
+  const dx = (x - startX) * MAP_WIDTH / 100;
+  const dy = (y - startY) * MAP_HEIGHT / 100;
+  return {
+    id, left: startX + "%", top: `calc(${startY}% - 20px)`,
+    width: Math.hypot(dx, dy), transform: `rotate(${Math.atan2(dy, dx)}rad)`,
+  };
+});
 
 export default function Home() {
-  const { state, startNightlight, setPreference } = useJourney();
-  const [selectedId, setSelectedId] = useState("night");
+  const { state, setPreference } = useJourney();
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(0.86);
   const [zoomBounds, setZoomBounds] = useState({ min: 0.68, max: 1.15 });
   const [assistantOpen, setAssistantOpen] = useState(false);
-  const [bookmarked, setBookmarked] = useState(false);
-  const [unlocking, setUnlocking] = useState(false);
   const [toast, setToast] = useState("");
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({ active: false, x: 0, y: 0, left: 0, top: 0 });
   const zoomRef = useRef(zoom);
   const boundsRef = useRef(zoomBounds);
-  const cameraReadyRef = useRef(false);
+  const cameraLayout = useRef<string | null>(null);
   const touchPointsRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef({ distance: 0, zoom: 0 });
 
+  const completedCount = [state.nightlight, state.alarm, state.fan].filter(item => item.stage === "completed").length;
   const journeyUnlocked = state.nightlight.stage === "completed";
   const missionFor = useCallback((id: string): Mission => {
     const mission = missions[id];
-    if (id === "night" && journeyUnlocked) return { ...mission, status: "done" };
-    if (mission.campClass === "camp-green" && journeyUnlocked) return { ...mission, status: "ready" };
+    if (mission.course && state[mission.course].stage === "completed") return { ...mission, status: "done" };
     return mission;
-  }, [journeyUnlocked]);
+  }, [state]);
+  const availableTasks = [missions.night, missions.alarm, missions.fan];
+  const active = availableTasks.find(task => task.course === state.activeCourse);
+  const unfinished = availableTasks.filter(task => task.course && state[task.course].stage !== "completed");
+  const latest = completedCourses(state)[0];
+  const recommended = (active?.course && ["building", "learning", "tested"].includes(state[active.course].stage) && active)
+    || unfinished.find(task => task.course && state[task.course].stage === "tested")
+    || unfinished.find(task => task.course && state[task.course].stage === "building")
+    || unfinished.find(task => task.course && state[task.course].stage === "learning")
+    || unfinished[0] || availableTasks.find(task => task.course === latest?.id) || missions.night;
+  const selectedId = pickedId ?? recommended.id;
   const selected = missionFor(selectedId);
-  const recommendation = "自动小夜灯";
+  const stage = selected.course && state[selected.course].stage;
+  const destination = stage === "building" && selected.course
+    ? coursePath("workshop", selected.course) : selected.route;
+  const launchLabel = stage === "completed" ? "回看任务" : stage === "building" ? "继续调试"
+    : stage === "tested" ? "完成反思" : stage === "learning" ? "继续任务" : "进入任务";
+  const favorites = state.preferences.favorites;
+  const bookmarked = !!selected.course && favorites.includes(selected.course);
+
+  function toggleFavorite() {
+    const id = selected.course;
+    if (!id) return;
+    const saved = setPreference("favorites", bookmarked ? favorites.filter(item => item !== id) : [...favorites, id]);
+    if (!saved) {
+      setToast("");
+      return;
+    }
+    setToast(bookmarked ? "已取消收藏" : "已收藏到成长背包");
+    window.setTimeout(() => setToast(""), 1800);
+  }
 
   useEffect(() => { zoomRef.current = zoom; }, [zoom]);
   useEffect(() => { boundsRef.current = zoomBounds; }, [zoomBounds]);
@@ -68,6 +112,14 @@ export default function Home() {
     });
   }, [stageMetrics]);
 
+  const locateMission = useCallback((id: string, scale = zoomRef.current) => {
+    const node = nodePositions.find(([key]) => key === id);
+    const el = viewportRef.current;
+    if (!node || !el) return;
+    const offset = (el.clientWidth <= 1050 || el.clientHeight <= 660) && el.clientHeight > 540 ? 55 : 0;
+    focusMap(scale, MAP_WIDTH * node[1] / 100, MAP_HEIGHT * node[2] / 100 + offset / scale);
+  }, [focusMap]);
+
   const applyZoom = useCallback((requestedZoom: number, anchorX?: number, anchorY?: number) => {
     const el = viewportRef.current;
     if (!el) return;
@@ -98,20 +150,27 @@ export default function Home() {
       const availableWidth = Math.max(280, el.clientWidth - MAP_EDGE * 2);
       const availableHeight = Math.max(360, el.clientHeight - MAP_EDGE * 2);
       const fit = Math.min(availableWidth / MAP_WIDTH, availableHeight / MAP_HEIGHT);
-      const mobile = el.clientWidth < 700;
+      const mobile = el.clientWidth <= 1050 || el.clientHeight <= 660;
       const min = mobile ? Math.max(0.5, Math.min(0.62, fit * 2.35)) : Math.max(0.66, Math.min(1, fit));
       const max = mobile ? 1.18 : Math.max(min + 0.38, Math.min(1.55, min * 1.8));
       const bounds = { min, max };
       boundsRef.current = bounds;
       setZoomBounds(bounds);
 
-      if (!cameraReadyRef.current) {
-        const initial = mobile ? Math.min(max, Math.max(min, 0.64)) : Math.min(max, Math.max(min, fit * 1.06));
-        cameraReadyRef.current = true;
+      const layout = mobile ? (el.clientHeight > 540 ? "compact" : "landscape") : "desktop";
+      if (cameraLayout.current !== layout) {
+        const initial = mobile
+          ? Math.min(el.clientHeight <= 540 ? 0.74 : 1, Math.max(0.72, el.clientWidth / 460))
+          : Math.min(max, Math.max(min, Math.min(el.clientWidth / MAP_WIDTH, el.clientHeight / 890)));
+        cameraLayout.current = layout;
         zoomRef.current = initial;
         setZoom(initial);
-        if (mobile) focusMap(initial, MAP_WIDTH * 0.54, MAP_HEIGHT * 0.5);
-        else focusMap(initial);
+        if (mobile) {
+          const offset = el.clientHeight > 540 ? 45 : 0;
+          focusMap(initial, MAP_WIDTH * 0.47, MAP_HEIGHT * 0.68 + offset / initial);
+        } else {
+          focusMap(initial);
+        }
       } else {
         const clamped = Math.min(max, Math.max(min, zoomRef.current));
         if (clamped !== zoomRef.current) {
@@ -129,20 +188,12 @@ export default function Home() {
   }, [focusMap]);
 
   function chooseMission(mission: Mission) {
-    if (mission.status === "locked" && !unlocking) {
-      setToast("先完成「自动小夜灯」，迷雾就会散开啦！");
-      window.setTimeout(() => setToast(""), 2400);
+    if (selectedId === mission.id && destination) {
+      window.location.assign(destination);
       return;
     }
-    setSelectedId(mission.id);
-    setToast("这个任务仍在制作中，当前 Demo 可体验「自动小夜灯」。");
-    window.setTimeout(() => setToast(""), 2600);
-  }
-
-  function demoUnlock() {
-    setUnlocking(true);
-    setToast("新区域已发现：山野小创客营！");
-    window.setTimeout(() => setToast(""), 3200);
+    setPickedId(mission.id);
+    setToast("");
   }
 
   function onWheel(event: React.WheelEvent) {
@@ -200,15 +251,15 @@ export default function Home() {
     <main className="game-shell">
       <header className="top-hud" aria-label="玩家状态">
         <a className="player-card" href="/login" aria-label="打开探险者登录与档案">
-          <div className="avatar">🦊<span className="online-dot" /></div>
+          <div className="avatar">{avatars[state.profile?.avatar ?? 0]?.icon ?? "🦊"}<span className="online-dot" /></div>
           <div className="player-copy">
             <strong>{state.profile?.nickname ?? "星光小创客"}</strong>
-            <span>探险家 Lv.4</span>
+            <span>{playerTitle(state)}</span>
           </div>
-          <div className="xp-bar" aria-label={`经验值 ${state.xp}%`}><i style={{ width: `${state.xp}%` }} /></div>
+          <div className="xp-bar" aria-label={`课程完成 ${completedCount} / 3`}><i style={{ width: `${completedCount / 3 * 100}%` }} /></div>
         </a>
         <div className="map-title">
-          <span className="compass">✦</span>
+          <span className="compass"><MapIcon name="compass" /></span>
           <div><small>冰块编程 · 创想站</small><h1>创想大陆</h1></div>
         </div>
         <div className="hud-actions">
@@ -216,7 +267,7 @@ export default function Home() {
             <span>推荐</span>{state.preferences.ageGroup}⌄
           </button>
           <div className="resource-pill" role="status" aria-label={`星辰碎片 ${state.stars}`}><span>✦</span><b>{state.stars}</b></div>
-          <button className="round-button" aria-label="打开设置" onClick={() => window.location.assign("/settings")}>⚙</button>
+          <button className="round-button" aria-label="打开设置" onClick={() => window.location.assign("/settings")}><MapIcon name="settings" /></button>
         </div>
       </header>
 
@@ -233,7 +284,7 @@ export default function Home() {
         <div className="ocean-pattern" />
         <div className="map-stage" style={{ width: `max(100%, ${MAP_WIDTH * zoom + MAP_EDGE * 2}px)`, height: `max(100%, ${MAP_HEIGHT * zoom + MAP_EDGE * 2}px)` }}>
         <div className="map-canvas" style={{ transform: `scale(${zoom})`, left: `max(${MAP_EDGE}px, calc((100% - ${MAP_WIDTH * zoom}px) / 2))`, top: `max(${MAP_EDGE}px, calc((100% - ${MAP_HEIGHT * zoom}px) / 2))` }}>
-          <img className="world-art" src="/map-world-v2.png" alt="创想大陆四大营地俯视地图" draggable={false} />
+          <img className="world-art" src="/map-world-v2.webp" alt="创想大陆四大营地俯视地图" draggable={false} />
           <div className="map-vignette" />
 
           <div className="region-label yellow"><span>01</span><div><b>星光起步营</b><small>点亮你的第一束光</small></div></div>
@@ -241,50 +292,36 @@ export default function Home() {
           <div className="region-label green"><span>03</span><div><b>山野小创客营</b><small>把问题拆成小路标</small></div></div>
           <div className="region-label purple"><span>04</span><div><b>AI 未来营</b><small>发现会思考的水晶塔</small></div></div>
 
-          <div className={`forest-fog ${unlocking || journeyUnlocked ? "revealed" : ""}`}>
+          <div className={`forest-fog ${journeyUnlocked ? "revealed" : ""}`}>
             <div className="fog-cloud fog-a" /><div className="fog-cloud fog-b" /><div className="fog-cloud fog-c" />
           </div>
-          <div className="ai-lock"><span>🔒</span><small>完成山野营后解锁</small></div>
 
-          {trails.map((trail, index) => (
-            <span className={`trail trail-${index}`} key={index} style={{ left: trail[0], top: trail[1], width: trail[2], transform: `rotate(${trail[3]})` }} />
+          {trails.map(({ id, ...style }) => (
+            <span className="trail" key={id} style={style} />
           ))}
 
           {nodePositions.map(([id, left, top]) => {
             const mission = missionFor(id);
-            const available = mission.status !== "locked" || (unlocking && mission.campClass === "camp-green");
+            const available = !!mission.route;
             const className = `mission-node ${mission.status} ${selectedId === id ? "selected" : ""} ${available ? "is-available" : ""}`;
             const nodeContent = (
               <>
-                <span className={`node-shape shape-${mission.shape}`}>
-                  <span className="node-core">{available ? <span className="node-glyph" aria-hidden="true" /> : <span className="css-lock" aria-hidden="true" />}</span>
+                <span className="node-shape">
+                  <span className="node-core"><TaskIcon mission={mission} /></span>
                 </span>
                 <b className="node-name">{mission.title}</b>
                 {mission.status === "done" && <em>✓</em>}
                 {selectedId === id && <span className="current-arrow"><span className="sr-only">当前任务</span></span>}
               </>
             );
-            if (mission.route && available) {
-              return (
-                <a
-                  key={id}
-                  className={className}
-                  style={{ left, top }}
-                  href={mission.route}
-                  onClick={() => { if (mission.id === "night") startNightlight(); }}
-                  aria-label={`${mission.title}，进入任务`}
-                >
-                  {nodeContent}
-                </a>
-              );
-            }
             return (
               <button
                 key={id}
                 className={className}
-                style={{ left, top }}
+                style={{ left: left + "%", top: top + "%" }}
                 onClick={() => chooseMission(mission)}
-                aria-label={`${mission.title}，${!available ? "未解锁" : mission.route ? "进入任务" : "Demo 暂未开放"}`}
+                aria-pressed={selectedId === id}
+                aria-label={`${mission.title}，${available ? selectedId === id ? launchLabel : "查看详情" : "课程筹备中"}`}
               >
                 {nodeContent}
               </button>
@@ -295,47 +332,48 @@ export default function Home() {
       </section>
 
       <aside className="quest-panel">
-        <div className="quest-eyebrow"><span>今日挑战</span><b>1 / 3</b></div>
-        <h2>点亮新的营地</h2>
-        <p>完成 1 个循环任务，迷雾就会散开！</p>
-        <div className="quest-progress"><i /></div>
-        <div className="quest-reward"><span>奖励</span><b>✦ 3</b></div>
-        {!unlocking && <button onClick={demoUnlock}>试玩解锁动画</button>}
+        <div className="quest-eyebrow"><span>课程进度</span><b>{completedCount} / 3</b></div>
+        <h2>智能生活营</h2>
+        <p>{completedCount === 3 ? "三门课都完成了，去作品展回看吧！" : journeyUnlocked ? "下一站，试试「" + recommended.title + "」。" : "完成自动小夜灯，迷雾就会散开！"}</p>
+        <div className="quest-progress"><i style={{ width: `${completedCount / 3 * 100}%` }} /></div>
+        <div className="quest-reward"><span>已获得</span><b>✦ {state.stars}</b></div>
       </aside>
 
       <aside className="mission-card" aria-live="polite">
         <div className="mission-card-top">
-          <span className={`camp-chip ${selected.campClass}`}>{selected.camp}</span>
-          <button className={`bookmark ${bookmarked ? "saved" : ""}`} aria-label={bookmarked ? "取消收藏任务" : "收藏任务"} aria-pressed={bookmarked} onClick={() => { setBookmarked(!bookmarked); setToast(bookmarked ? "已取消收藏" : "已收藏到成长背包"); window.setTimeout(() => setToast(""), 1800); }}>{bookmarked ? "♥" : "♡"}</button>
+          <span className={`camp-chip ${selected.campClass}`}>{destination ? selected.camp : "课程筹备中"}</span>
+          {selected.course && <button className={`bookmark ${bookmarked ? "saved" : ""}`} aria-label={bookmarked ? "取消收藏任务" : "收藏任务"} aria-pressed={bookmarked} onClick={toggleFavorite}><MapIcon name="heart" /></button>}
         </div>
-        <div className="mission-icon">{selected.icon}</div>
-        <small className="recommendation">小冰为你推荐 · {recommendation}</small>
-        <h2>{selected.title}</h2>
+        <div className="mission-heading">
+          <span className="mission-icon"><TaskIcon mission={selected} /></span>
+          <h2>{selected.title}</h2>
+        </div>
         <p>{selected.prompt}</p>
         <div className="stars" aria-label={`难度 ${selected.stars} 星`}>
-          {[1, 2, 3, 4, 5].map((star) => <span key={star} className={star <= selected.stars ? "on" : ""}>★</span>)}
           <b>难度</b>
+          {[1, 2, 3, 4, 5].map((star) => <span key={star} className={star <= selected.stars ? "on" : ""}>★</span>)}
         </div>
         <div className="skill-row">{selected.skills.map((skill) => <span key={skill}>#{skill}</span>)}</div>
         <div className="mission-meta">
-          <div><small>预计用时</small><b>◷ {selected.duration}</b></div>
+          <div><small>预计用时</small><b>{selected.duration}</b></div>
           <div><small>通关奖励</small><b>{selected.reward}</b></div>
         </div>
-        {selected.route ? (
-          <a className="launch-button" href={selected.route} onClick={() => { if (selected.id === "night") startNightlight(); }}>
-            <span>{selected.id === "night" && journeyUnlocked ? "回看任务" : "进入任务"}</span><b>➜</b>
+        {destination ? (
+          <a className="launch-button" href={destination}>
+            <span>{launchLabel}</span><b><MapIcon name="arrow" /></b>
           </a>
         ) : (
-          <button className="launch-button" disabled>
-            <span>{selected.status === "locked" && !unlocking ? "尚未解锁" : "Demo 暂未开放"}</span><b>➜</b>
+          <button className="launch-button" onClick={() => { setPickedId(null); locateMission(recommended.id); }}>
+            <span>返回推荐</span><b><MapIcon name="locate" /></b>
           </button>
         )}
       </aside>
 
       <div className="zoom-tools" aria-label="地图缩放工具">
-        <button onClick={() => applyZoom(zoomRef.current + Math.max(0.07, (zoomBounds.max - zoomBounds.min) / 6))} aria-label="放大地图" disabled={zoom >= zoomBounds.max - 0.005}>＋</button>
+        <button className="locate-task" onClick={() => locateMission(selectedId)} aria-label="定位当前任务" title="定位当前任务"><MapIcon name="locate" /></button>
+        <button onClick={() => applyZoom(zoomRef.current + Math.max(0.07, (zoomBounds.max - zoomBounds.min) / 6))} aria-label="放大地图" disabled={zoom >= zoomBounds.max - 0.005}><MapIcon name="create" /></button>
         <span>{Math.round(zoom * 100)}%</span>
-        <button onClick={() => applyZoom(zoomRef.current - Math.max(0.07, (zoomBounds.max - zoomBounds.min) / 6))} aria-label="缩小地图" disabled={zoom <= zoomBounds.min + 0.005}>−</button>
+        <button onClick={() => applyZoom(zoomRef.current - Math.max(0.07, (zoomBounds.max - zoomBounds.min) / 6))} aria-label="缩小地图" disabled={zoom <= zoomBounds.min + 0.005}><MapIcon name="minus" /></button>
       </div>
 
       <PortalNav active="map" />
@@ -346,18 +384,16 @@ export default function Home() {
             <button className="close-assistant" onClick={() => setAssistantOpen(false)} aria-label="关闭小冰助手">×</button>
             <span className="assistant-kicker">小冰导航员</span>
             <h3>嗨！想去哪里探险？</h3>
-            <p>发光的节点都可以挑战。先试试「阳光闹钟」吧！</p>
-            <button onClick={() => { setSelectedId("night"); setAssistantOpen(false); }}>带我去推荐任务 ➜</button>
+            <p>{completedCount === 3 ? "三门课都完成了，可以回顾" : "下一站，试试"}「{recommended.title}」！</p>
+            <button onClick={() => { setPickedId(null); locateMission(recommended.id); setAssistantOpen(false); }}>带我去推荐任务 ➜</button>
           </div>
         )}
         {!assistantOpen && <div className="assistant-bubble">迷路了吗？<b>我来带路！</b></div>}
         <button className="icebot" onClick={() => setAssistantOpen(!assistantOpen)} aria-label="打开小冰助手">
-          <img src={assistantOpen ? "/xiaobing-thinking.png" : "/xiaobing-welcome.jpg"} alt="" />
+          <img src={assistantOpen ? "/xiaobing-thinking.webp" : "/xiaobing-welcome.jpg"} alt="" />
         </button>
       </div>
 
-      {unlocking && <div className="unlock-rays" aria-hidden="true" />}
-      {unlocking && <div className="achievement-banner"><span>✦</span><div><small>新区域已发现</small><b>山野小创客营</b></div><span>✦</span></div>}
       {toast && <div className="toast-message">{toast}</div>}
     </main>
   );
